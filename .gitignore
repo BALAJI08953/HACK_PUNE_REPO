@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.deps/
+.venv/
+backend/.venv/
+__pycache__/
+*.py[cod]
+.env
+.env.local
+qa-screenshots/
+scratch/
+.system_generated/
+.user_uploaded/
+test-runtime-temp/
