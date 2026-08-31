@@ -1,8 +1,13 @@
 import { createServer } from 'node:http';
+import { existsSync, readFileSync } from 'node:fs';
+import { extname, resolve } from 'node:path';
 
-const port = Number(process.env.API_PORT || 8000);
+const port = Number(process.env.PORT || process.env.API_PORT || 8000);
+const host = process.env.HOST || '0.0.0.0';
 const ollamaBaseUrl = (process.env.OLLAMA_BASE_URL || 'http://localhost:11434').replace(/\/$/, '');
 const ollamaModel = process.env.OLLAMA_MODEL || 'llama3.2';
+const distRoot = resolve('dist');
+const contentTypes = { '.css': 'text/css; charset=utf-8', '.html': 'text/html; charset=utf-8', '.ico': 'image/x-icon', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
 
 function json(res, status, body) {
   res.writeHead(status, {
@@ -12,6 +17,21 @@ function json(res, status, body) {
     'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
   });
   res.end(JSON.stringify(body));
+}
+
+function serveFrontend(pathname, res) {
+  if (!existsSync(distRoot)) return false;
+  const requested = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+  const filePath = resolve(distRoot, requested);
+  if (filePath.startsWith(`${distRoot}`) && existsSync(filePath)) {
+    res.writeHead(200, { 'Content-Type': contentTypes[extname(filePath)] || 'application/octet-stream' });
+    res.end(readFileSync(filePath));
+    return true;
+  }
+  const indexPath = resolve(distRoot, 'index.html');
+  res.writeHead(200, { 'Content-Type': contentTypes['.html'] });
+  res.end(readFileSync(indexPath));
+  return true;
 }
 
 async function readBody(req) {
@@ -217,12 +237,13 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/v1/safety/message') return json(res, 200, analyzeMessage(await readBody(req)));
     if (req.method === 'POST' && url.pathname === '/api/v1/safety/url') return json(res, 200, analyzeUrl(await readBody(req)));
     if (req.method === 'GET' && url.pathname === '/api/v1/history') return json(res, 200, { items: [], count: 0 });
+    if (req.method === 'GET' && !url.pathname.startsWith('/api/') && serveFrontend(url.pathname, res)) return;
     return json(res, 404, { error: { code: 'API_NOT_FOUND', message: 'The backend endpoint was not found.' } });
   } catch (error) {
     return json(res, 500, { error: { code: 'API_ERROR', message: error instanceof Error ? error.message : 'Unknown API error' } });
   }
 });
 
-server.listen(port, '127.0.0.1', () => {
-  console.log(`FINSHIELD local API running on http://127.0.0.1:${port}`);
+server.listen(port, host, () => {
+  console.log(`FINSHIELD server running on http://${host}:${port}`);
 });
