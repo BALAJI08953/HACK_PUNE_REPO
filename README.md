@@ -1,1 +1,1 @@
-FINSHIELD MVP
+FINSHIELD - Hackathon MVP
